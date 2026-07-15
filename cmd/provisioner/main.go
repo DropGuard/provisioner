@@ -4,10 +4,10 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"os/exec"
 
 	"provisioner"
 	"provisioner/internal/config"
+	"provisioner/internal/console"
 	"provisioner/internal/scoop"
 
 	"github.com/spf13/cobra"
@@ -44,10 +44,7 @@ func runProvisioner() error {
 		fmt.Printf("Running %d setup commands...\n", len(cfg.SetupCommands))
 		for _, cmdStr := range cfg.SetupCommands {
 			fmt.Printf(" -> Executing: %s\n", cmdStr)
-			cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", cmdStr)
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-			if err := cmd.Run(); err != nil {
+			if err := console.PowerShellUTF8(cmdStr).Run(); err != nil {
 				fmt.Printf(" -> [WARN] Setup command failed: %v\n", err)
 			}
 		}
@@ -62,13 +59,30 @@ func runProvisioner() error {
 			waitAndExit(1)
 		}
 		fmt.Println("Scoop installed successfully!")
+
+		// The Scoop installer modifies PATH in the registry, but our process
+		// still holds the stale PATH from launch. Refresh it so subsequent
+		// exec.Command("scoop", ...) calls can find the binary.
+		fmt.Println("Refreshing environment PATH...")
+		if err := scoop.RefreshPath(); err != nil {
+			fmt.Printf("Warning: Failed to refresh PATH: %v\n", err)
+			fmt.Println("You may need to restart your terminal and run provisioner again.")
+			waitAndExit(1)
+		}
 	} else {
 		fmt.Println("Scoop is already installed.")
 	}
 
-	if err := scoop.ConfigureGitHubToken(); err != nil {
-		fmt.Printf("Warning: Failed to configure GitHub token: %v\n", err)
+	fmt.Println("--------------------------------")
+
+	// Phase 1.5: Verify network connectivity to GitHub
+	fmt.Println("Checking network connectivity to GitHub...")
+	if err := scoop.CheckNetwork(); err != nil {
+		fmt.Printf("Network check failed: %v\n", err)
+		fmt.Println("Scoop needs GitHub to download apps. Please check your network and try again.")
+		waitAndExit(1)
 	}
+	fmt.Println("Network OK.")
 
 	fmt.Println("--------------------------------")
 
@@ -118,10 +132,7 @@ func runProvisioner() error {
 		fmt.Printf("Running %d post-setup commands...\n", len(cfg.PostSetupCommands))
 		for _, cmdStr := range cfg.PostSetupCommands {
 			fmt.Printf(" -> Executing: %s\n", cmdStr)
-			cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", cmdStr)
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-			if err := cmd.Run(); err != nil {
+			if err := console.PowerShellUTF8(cmdStr).Run(); err != nil {
 				fmt.Printf(" -> [WARN] Post-setup command failed: %v\n", err)
 			}
 		}
@@ -140,6 +151,7 @@ func waitAndExit(code int) {
 }
 
 func main() {
+	console.SetUTF8()
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
 	}
