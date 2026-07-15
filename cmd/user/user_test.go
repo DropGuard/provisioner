@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -48,8 +49,10 @@ func TestIntegrationUserCreation(t *testing.T) {
 	ui := USER_INFO_1{
 		Name:     userPtr,
 		Password: passPtr,
-		Priv:     1,               // USER_PRIV_USER
-		Flags:    0x0040 | 0x0200, // UF_NORMAL_ACCOUNT | UF_SCRIPT
+		Priv:     1, // USER_PRIV_USER
+		// Must match the production flags in main.go, including
+		// UF_DONT_EXPIRE_PASSWD so the password never expires.
+		Flags: UF_NORMAL_ACCOUNT | UF_SCRIPT | UF_DONT_EXPIRE_PASSWD,
 	}
 
 	// Call NetUserAdd(servername=nil, level=1, buf, parm_err=nil)
@@ -112,4 +115,25 @@ func TestIntegrationUserCreation(t *testing.T) {
 		t.Fatalf("NetLocalGroupAddMembers failed (error code %d): %v", ret, syscall.Errno(ret))
 	}
 	t.Logf("Successfully added test user %s to the %s group", username, groupNameStr)
+}
+
+// TestRunProvisioningRequiresAdmin covers the non-admin failure path without
+// needing real Administrator rights or a Windows CI runner: it stubs the
+// privilege check and asserts runProvisioning bails out early with a clear
+// error. This is the one branch the CI integration test can never reach
+// (CI always runs elevated).
+func TestRunProvisioningRequiresAdmin(t *testing.T) {
+	orig := isAdminFunc
+	defer func() { isAdminFunc = orig }()
+
+	isAdminFunc = func() bool { return false }
+
+	err := runProvisioning()
+	if err == nil {
+		t.Fatalf("expected error when not running as Administrator, got nil")
+	}
+	want := "Administrator privileges are required"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error %q does not contain %q", err.Error(), want)
+	}
 }

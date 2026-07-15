@@ -13,7 +13,7 @@ The two-phase design exists because user creation requires logging off the built
 
 **Target scope:** personal, single-user Windows machines for day-to-day use — NOT domain-joined or shared/enterprise fleets. Within that scope these choices are intentional:
 - The `DailyUser` account is created with an **empty password**.
-- Its password is set to **never expire** via `UF_DONT_EXPIRE_PASSWD` (see `cmd/user/main.go`, set both at `NetUserAdd` time and reinforced idempotently by `ensurePasswordNeverExpires`).
+- Its password is set to **never expire** via `UF_DONT_EXPIRE_PASSWD`, applied at `NetUserAdd` time in `cmd/user/main.go`.
 
 Do not "harden" these away without first changing the stated scope.
 
