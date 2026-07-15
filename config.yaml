@@ -2,9 +2,6 @@ apps:
   - name: git
   - name: gh
   - name: 7zip
-  - name: clash-verge-rev
-    bucket: extras
-    desktop_shortcut: true
 
   - name: pwsh
   - name: windows-terminal
@@ -17,6 +14,7 @@ apps:
     desktop_shortcut: true
   - name: everything
     bucket: extras
+    desktop_shortcut: true
 
   - name: Readest
     bucket: extras
@@ -94,4 +92,7 @@ apps:
   # - name: antigravity-ide
   #   bucket: extras
   #   desktop_shortcut: true
+
+post_setup_commands:
+  - 'reg import "$env:USERPROFILE\scoop\apps\windows-terminal\current\install-context.reg"'
 
