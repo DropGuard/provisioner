@@ -2,6 +2,12 @@
 
 A fast, lightweight, and automated system setup tool for Windows written in Go. It automates user creation, Scoop configuration, and application installations.
 
+> **Scope:** This tool is built for **personal, single-user Windows machines used day-to-day** (a fresh PC you own and operate yourself). It is **not** designed for domain-joined or shared/enterprise fleets. Two account choices follow from that scope and are intentional, not oversights:
+> - The daily account (`DailyUser`) is created with an **empty password**.
+> - Its password is set to **never expire** (`UF_DONT_EXPIRE_PASSWD`).
+>
+> If you intend to use this on a managed/domain machine, revisit both choices before deploying.
+
 ---
 
 ## 🚀 Quick Start
