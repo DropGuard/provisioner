@@ -45,11 +45,6 @@ apps:
   - name: ripgrep
 
   # IDEs & AI tools
-  - name: codex
-    desktop_shortcut: true
-  - name: antigravity
-    bucket: extras
-    desktop_shortcut: true
   - name: zed
     desktop_shortcut: true
   - name: vscode
