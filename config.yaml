@@ -1,8 +1,7 @@
 apps:
+  # system / utilities
   - name: git
-  - name: gh
   - name: 7zip
-
   - name: pwsh
   - name: windows-terminal
     bucket: extras
@@ -16,6 +15,7 @@ apps:
     bucket: extras
     desktop_shortcut: true
 
+  # daily apps
   - name: Readest
     bucket: extras
     desktop_shortcut: true
@@ -28,7 +28,6 @@ apps:
   - name: obsidian
     bucket: extras
     desktop_shortcut: true
-
   - name: localsend
     bucket: extras
     desktop_shortcut: true
@@ -40,47 +39,17 @@ apps:
     bucket: extras
     desktop_shortcut: true
 
-  # languages
+  # dev tools (Windows-side, needed by IDEs or Windows targets)
   - name: rustup
-
   - name: flutter
-
-  - name: python
-  - name: uv
-  - name: ruff
-
-  - name: nodejs
-  - name: bun
-  - name: pnpm
-
-  - name: go
-
-  - name: openjdk
-    bucket: java
-  - name: maven
-
-  # dev tools
-
-  - name: protobuf
-    bucket: extras
-  - name: tokei
   - name: ripgrep
-  - name: eza
-    bucket: extras
-  - name: cc-switch
-    bucket: extras
-    desktop_shortcut: true
-  
+
+  # IDEs & AI tools
   - name: codex
     desktop_shortcut: true
   - name: antigravity
     bucket: extras
     desktop_shortcut: true
-  - name: opencode-desktop
-    bucket: extras
-    desktop_shortcut: true    
-  
-  # IDEs
   - name: zed
     desktop_shortcut: true
   - name: vscode
@@ -89,9 +58,6 @@ apps:
   - name: idea
     bucket: extras
     desktop_shortcut: true
-  # - name: antigravity-ide
-  #   bucket: extras
-  #   desktop_shortcut: true
 
 post_setup_commands:
   - 'reg import "$env:USERPROFILE\scoop\apps\windows-terminal\current\install-context.reg"'
