@@ -127,12 +127,8 @@ func provisionUser(user string) error {
 			"bun@latest pnpm@latest maven@latest uv@latest ruff@latest")
 	})
 
-	step("Installing npm globals (gitnexus, reasonix)", func() error {
-		return run(user, userEnvPrefix+"npm install -g gitnexus reasonix")
-	})
-
-	step("Setting up gitnexus", func() error {
-		return run(user, userEnvPrefix+"npx --yes gitnexus setup")
+	step("Installing npm globals (reasonix)", func() error {
+		return run(user, userEnvPrefix+"npm install -g reasonix")
 	})
 
 	step("Installing opencode", func() error {

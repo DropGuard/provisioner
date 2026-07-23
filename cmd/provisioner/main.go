@@ -12,15 +12,18 @@ import (
 	"provisioner/internal/wsl"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/sys/windows/registry"
 )
 
 var Version = "dev"
 
 var rootCmd = &cobra.Command{
-	Use:     "provisioner",
-	Short:   "Windows App Provisioning Tool",
-	Long:    "Automatically installs Scoop, configures environment settings, adds buckets, and provisions configured apps.",
-	Version: Version,
+	Use:           "provisioner",
+	Short:         "Windows App Provisioning Tool",
+	Long:          "Automatically installs Scoop, configures environment settings, adds buckets, and provisions configured apps.",
+	Version:       Version,
+	SilenceUsage:  true,
+	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runProvisioner()
 	},
@@ -29,12 +32,18 @@ var rootCmd = &cobra.Command{
 func runProvisioner() error {
 	fmt.Println("== Windows Provisioning Tool ==")
 
+	// Precondition: UAC must still be enabled. The user-creation phase
+	// (user.exe) should never disable it; if it's off, something went wrong
+	// and we refuse to proceed in a weakened security state.
+	if err := assertUACEnabled(); err != nil {
+		return fmt.Errorf("precondition failed: %w", err)
+	}
+
 	fmt.Println("Loading embedded configuration...")
 	cfg, err := config.LoadBytes(provisioner.EmbeddedConfig)
 
 	if err != nil {
-		fmt.Printf("Failed to load configuration: %v\n", err)
-		waitAndExit(1)
+		return fmt.Errorf("failed to load configuration: %w", err)
 	}
 
 	fmt.Printf("Loaded configured apps: %d\n", len(cfg.Apps))
@@ -56,8 +65,7 @@ func runProvisioner() error {
 	if !scoop.IsInstalled() {
 		fmt.Println("Scoop is not installed. Attempting to install...")
 		if err := scoop.InstallScoop(); err != nil {
-			fmt.Printf("Failed to install Scoop: %v\n", err)
-			waitAndExit(1)
+			return fmt.Errorf("failed to install Scoop: %w", err)
 		}
 		fmt.Println("Scoop installed successfully!")
 
@@ -66,9 +74,7 @@ func runProvisioner() error {
 		// exec.Command("scoop", ...) calls can find the binary.
 		fmt.Println("Refreshing environment PATH...")
 		if err := scoop.RefreshPath(); err != nil {
-			fmt.Printf("Warning: Failed to refresh PATH: %v\n", err)
-			fmt.Println("You may need to restart your terminal and run provisioner again.")
-			waitAndExit(1)
+			return fmt.Errorf("failed to refresh PATH: %w; you may need to restart your terminal and run provisioner again", err)
 		}
 	} else {
 		fmt.Println("Scoop is already installed.")
@@ -79,9 +85,7 @@ func runProvisioner() error {
 	// Phase 1.5: Verify network connectivity to GitHub
 	fmt.Println("Checking network connectivity to GitHub...")
 	if err := scoop.CheckNetwork(); err != nil {
-		fmt.Printf("Network check failed: %v\n", err)
-		fmt.Println("Scoop needs GitHub to download apps. Please check your network and try again.")
-		waitAndExit(1)
+		return fmt.Errorf("network check failed: %w; Scoop needs GitHub to download apps", err)
 	}
 	fmt.Println("Network OK.")
 
@@ -162,7 +166,25 @@ func runProvisioner() error {
 
 	fmt.Println("--------------------------------")
 	fmt.Println("Provisioning complete!")
-	waitAndExit(0)
+	return nil
+}
+
+// assertUACEnabled verifies that UAC (EnableLUA) is still turned on.
+func assertUACEnabled() error {
+	const keyPath = `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, keyPath, registry.READ)
+	if err != nil {
+		return fmt.Errorf("cannot open registry key %s: %w", keyPath, err)
+	}
+	defer k.Close()
+
+	val, _, err := k.GetIntegerValue("EnableLUA")
+	if err != nil {
+		return fmt.Errorf("cannot read EnableLUA: %w", err)
+	}
+	if val != 1 {
+		return fmt.Errorf("UAC is disabled (EnableLUA=%d); expected 1", val)
+	}
 	return nil
 }
 
@@ -175,6 +197,8 @@ func waitAndExit(code int) {
 func main() {
 	console.SetUTF8()
 	if err := rootCmd.Execute(); err != nil {
-		os.Exit(1)
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		waitAndExit(1)
 	}
+	waitAndExit(0)
 }

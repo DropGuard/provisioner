@@ -105,8 +105,7 @@ func expandWindowsEnv(s string) string {
 
 // InstallScoop attempts to install scoop via PowerShell.
 func InstallScoop() error {
-	// The standard way to install Scoop. If running as an administrator, -RunAsAdmin is required.
-	psCmd := `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser; iex "& {$(irm get.scoop.sh)} -RunAsAdmin"`
+	psCmd := `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser; iex (irm get.scoop.sh)`
 
 	cmd := console.PowerShellUTF8(psCmd)
 	fmt.Println("Installing Scoop...")
