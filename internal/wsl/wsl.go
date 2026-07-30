@@ -19,7 +19,7 @@ func IsDistroReady() bool {
 }
 
 // Install installs WSL and the target distro without launching the OOBE.
-// Requires administrator privileges. A reboot is needed after this call.
+// A reboot is needed after this call.
 func Install() error {
 	cmd := exec.Command("wsl.exe", "--install", "-d", distro, "--no-launch")
 	cmd.Stdout = os.Stdout
@@ -42,8 +42,13 @@ func PrintStatus() {
 // directly, so it feeds them to wsl.exe. Passing the script through stdin
 // (rather than as a bash -c argument) sidesteps wsl.exe's argument-quoting
 // pitfalls with quotes, $() and redirects.
+//
+// BASH_ENV is set so that non-interactive bash automatically sources the
+// activation script (brew shellenv + mise activate), eliminating the need
+// for callers to prepend eval commands manually.
 func run(user, script string) error {
-	cmd := exec.Command("wsl.exe", "-d", distro, "-u", user, "--", "bash", "-e")
+	cmd := exec.Command("wsl.exe", "-d", distro, "-u", user, "--",
+		"env", "BASH_ENV="+envActivatePath, "bash", "-e")
 	cmd.Stdin = strings.NewReader(script)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

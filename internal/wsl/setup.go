@@ -12,10 +12,11 @@ import (
 
 const brewPrefix = "/home/linuxbrew/.linuxbrew"
 
-// userEnvPrefix activates Homebrew and mise shims. Each wsl.exe call is a fresh
-// non-interactive shell that does not source .bashrc, so tool commands needing
-// brew/mise on PATH must prepend this.
-const userEnvPrefix = `eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)" && eval "$($HOME/.local/bin/mise activate bash)" && `
+// envActivatePath is the BASH_ENV activation script sourced automatically by
+// every non-interactive bash invocation (via the BASH_ENV variable set in
+// run()). It puts Homebrew and mise shims on PATH without requiring callers
+// to prepend eval commands manually.
+const envActivatePath = "/etc/wsl-env.sh"
 
 // DefaultUser returns the WSL user to provision, honoring WSL_USERNAME and
 // falling back to "dailyuser" (matching the previous script's behavior).
@@ -32,23 +33,35 @@ func DefaultUser() string {
 // into a root phase (system-level) and a user phase (developer tooling owned by
 // the daily user).
 func Provision(user string) error {
-	if err := provisionRoot(user); err != nil {
+	var failures []string
+	if err := provisionRoot(user, &failures); err != nil {
 		return err
 	}
-	return provisionUser(user)
+	if err := provisionUser(user, &failures); err != nil {
+		return err
+	}
+	if len(failures) > 0 {
+		fmt.Printf("[!] %d step(s) did not complete:\n", len(failures))
+		for _, f := range failures {
+			fmt.Printf("    - %s\n", f)
+		}
+	}
+	return nil
 }
 
 // step runs one independent install step. A failure is logged and skipped so a
-// single broken tool can't abort the rest. Foundational steps are called
+// single broken tool can't abort the rest. The failed description is appended
+// to failures so the caller can print a summary. Foundational steps are called
 // directly (and propagate errors) instead of through step.
-func step(desc string, fn func() error) {
+func step(desc string, failures *[]string, fn func() error) {
 	fmt.Printf("[*] %s\n", desc)
 	if err := fn(); err != nil {
 		fmt.Printf("    [WARN] %s - failed (continuing): %v\n", desc, err)
+		*failures = append(*failures, desc)
 	}
 }
 
-func provisionRoot(user string) error {
+func provisionRoot(user string, failures *[]string) error {
 	fmt.Println("== WSL Provisioning (root phase) ==")
 
 	// Create the daily user (OOBE was skipped via --no-launch).
@@ -73,7 +86,7 @@ func provisionRoot(user string) error {
 	}
 
 	// cc-switch: independent tool, tolerate failure.
-	step("Installing cc-switch", installCCSwitch)
+	step("Installing cc-switch", failures, installCCSwitch)
 
 	// Docker: allow non-root usage.
 	if err := runRoot("usermod -aG docker " + user); err != nil {
@@ -97,10 +110,26 @@ func provisionRoot(user string) error {
 		return fmt.Errorf("prepare brew prefix: %w", err)
 	}
 
+	// Write the BASH_ENV activation script. Non-interactive bash sources this
+	// automatically (via BASH_ENV set in run()), putting brew/mise on PATH
+	// without manual eval prefixes. The 2>/dev/null inside the command
+	// substitution suppresses "No such file" noise before brew/mise exist;
+	// eval of an empty substitution exits 0, so bash -e is not triggered.
+	fmt.Println("[*] Writing BASH_ENV activation script...")
+	activate := fmt.Sprintf("cat > %s << 'ENV'\n"+
+		"eval \"$(/home/linuxbrew/.linuxbrew/bin/brew shellenv 2>/dev/null)\"\n"+
+		"eval \"$(\"$HOME\"/.local/bin/mise activate bash 2>/dev/null)\"\n"+
+		"ENV\n"+
+		"grep -q BASH_ENV /etc/environment 2>/dev/null || echo 'BASH_ENV=%s' >> /etc/environment",
+		envActivatePath, envActivatePath)
+	if err := runRoot(activate); err != nil {
+		return fmt.Errorf("write BASH_ENV activation: %w", err)
+	}
+
 	return nil
 }
 
-func provisionUser(user string) error {
+func provisionUser(user string, failures *[]string) error {
 	fmt.Println("== WSL Provisioning (user phase) ==")
 
 	// Homebrew (foundational; brew is trusted, no fallback).
@@ -117,25 +146,25 @@ func provisionUser(user string) error {
 	}
 
 	// Independent installs: each tolerates its own failure.
-	step("Installing brew packages (yazi, tokei)", func() error {
-		return run(user, userEnvPrefix+"brew install yazi tokei")
+	step("Installing brew packages (yazi, tokei)", failures, func() error {
+		return run(user, "brew install yazi tokei")
 	})
 
-	step("Installing language runtimes & tools via mise", func() error {
-		return run(user, userEnvPrefix+"mise use --global "+
+	step("Installing language runtimes & tools via mise", failures, func() error {
+		return run(user, "mise use --global "+
 			"node@lts python@latest go@latest rust@stable java@latest "+
 			"bun@latest pnpm@latest maven@latest uv@latest ruff@latest")
 	})
 
-	step("Installing npm globals (reasonix)", func() error {
-		return run(user, userEnvPrefix+"npm install -g reasonix")
+	step("Installing npm globals (reasonix)", failures, func() error {
+		return run(user, "npm install -g reasonix")
 	})
 
-	step("Installing opencode", func() error {
+	step("Installing opencode", failures, func() error {
 		return run(user, "curl -fsSL https://opencode.ai/install | bash")
 	})
 
-	step("Installing Claude Code", func() error {
+	step("Installing Claude Code", failures, func() error {
 		return run(user, "curl -fsSL https://claude.ai/install.sh | bash")
 	})
 
