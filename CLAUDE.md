@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A Windows system provisioning tool that automates fresh machine setup. It ships as two separate binaries executed in sequence:
 
 1. **`user.exe`** — Creates a "DailyUser" local administrator account via Win32 APIs (`netapi32.dll`).
-2. **`provisioner.exe`** — Installs Scoop, adds buckets, installs apps from `config.yaml`, and creates desktop shortcuts.
+2. **`provisioner.exe`** — Installs Scoop, adds buckets, installs apps from the hardcoded config (`internal/config/config.go`), and creates desktop shortcuts.
 
 The two-phase design exists because user creation requires logging off the built-in Administrator before app installation can proceed under the new account.
 
@@ -39,22 +39,21 @@ Version is injected at build time via `-ldflags -X main.Version=$(VERSION)` wher
 ```
 cmd/provisioner/main.go   — CLI entry point for app installation (uses Cobra)
 cmd/user/main.go          — CLI entry point for user creation (uses Win32 syscalls)
-embed.go                  — go:embed bakes config.yaml into the provisioner binary
-internal/config/config.go — YAML parser with KnownFields(true) to reject unknown fields
+internal/config/config.go — Hardcoded app list as a Go struct literal (compile-time validated)
 internal/scoop/scoop.go   — Scoop install, bucket add, PATH refresh from registry
 internal/scoop/shortcut.go — Desktop shortcut creation from Scoop manifests
 ```
 
-`internal/` packages are not importable externally. The `config.yaml` at the repo root is embedded at compile time via `//go:embed` in `embed.go`.
+`internal/` packages are not importable externally.
 
 ## Configuration
 
-`config.yaml` structure:
-- `apps[]` — list of `{name, bucket?, desktop_shortcut?}` (bucket defaults to `"main"`)
-- `setup_commands[]` — shell commands run before provisioning
-- `post_setup_commands[]` — shell commands run after provisioning
+`internal/config/config.go` defines a `Default()` function returning a `*Config` literal:
+- `Apps []App` — list of `{Name, Bucket, DesktopShortcut}` (Bucket defaults to `""` meaning Scoop's main bucket)
+- `SetupCommands []string` — shell commands run before provisioning
+- `PostSetupCommands []string` — shell commands run after provisioning
 
-The config parser uses `KnownFields(true)`, so any unrecognized key in `config.yaml` will cause a runtime error.
+Being plain Go, any typo or type mismatch is a compile error — no runtime validation needed.
 
 ## Testing
 

@@ -36,7 +36,7 @@ Setting up a fresh Windows machine is split into **two phases** to handle user a
 
 ## 🛠️ Local Development
 
-If you want to compile or run your local changes (e.g. modified `config.yaml` or custom source code):
+If you want to compile or run your local changes (e.g. modified app list in `internal/config/config.go` or custom source code):
 
 1. **Run Phase 1 (Create User)**:
    ```bash
@@ -53,4 +53,4 @@ If you want to compile or run your local changes (e.g. modified `config.yaml` or
 
 ## ⚙️ Custom Configuration
 
-Modify [config.yaml](config.yaml) to customize the software list and commands executed during setup. The configuration file is automatically embedded into the binary during compilation using Go's `//go:embed` feature.
+Edit [internal/config/config.go](internal/config/config.go) to customize the software list and commands executed during setup. The configuration is a plain Go struct literal — typos and type mismatches are caught at compile time.

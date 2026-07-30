@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"provisioner"
 	"provisioner/internal/config"
 	"provisioner/internal/console"
 	"provisioner/internal/scoop"
@@ -39,14 +38,8 @@ func runProvisioner() error {
 		return fmt.Errorf("precondition failed: %w", err)
 	}
 
-	fmt.Println("Loading embedded configuration...")
-	cfg, err := config.LoadBytes(provisioner.EmbeddedConfig)
-
-	if err != nil {
-		return fmt.Errorf("failed to load configuration: %w", err)
-	}
-
-	fmt.Printf("Loaded configured apps: %d\n", len(cfg.Apps))
+	cfg := config.Default()
+	fmt.Printf("Configured apps: %d\n", len(cfg.Apps))
 	fmt.Println("--------------------------------")
 
 	// Phase 0: Run Setup Commands

@@ -5,17 +5,27 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
+	"unsafe"
 )
 
 const distro = "Ubuntu"
 
-// IsDistroReady checks if the target distro is installed and registered.
+var (
+	wslapi         = syscall.NewLazyDLL("wslapi.dll")
+	procIsRegistered = wslapi.NewProc("WslIsDistributionRegistered")
+)
+
+// IsDistroReady checks if the target distro is registered via the native
+// wslapi.dll API. This avoids parsing wsl.exe's UTF-16 console output,
+// which varies with codepage settings and breaks in non-interactive contexts.
 func IsDistroReady() bool {
-	out, err := exec.Command("wsl.exe", "--list", "--quiet").CombinedOutput()
+	name, err := syscall.UTF16PtrFromString(distro)
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(out), distro)
+	ret, _, _ := procIsRegistered.Call(uintptr(unsafe.Pointer(name)))
+	return ret != 0
 }
 
 // Install installs WSL and the target distro without launching the OOBE.

@@ -1,33 +1,54 @@
 package config
 
-import (
-	"bytes"
-
-	"gopkg.in/yaml.v3"
-)
-
 // App represents a single piece of software to be installed via Scoop.
 type App struct {
-	Name            string `yaml:"name"`
-	Bucket          string `yaml:"bucket"`
-	DesktopShortcut bool   `yaml:"desktop_shortcut"`
+	Name            string
+	Bucket          string
+	DesktopShortcut bool
 }
 
 // Config represents the application configuration.
 type Config struct {
-	SetupCommands     []string `yaml:"setup_commands"`
-	PostSetupCommands []string `yaml:"post_setup_commands"`
-	Apps              []App    `yaml:"apps"`
+	SetupCommands     []string
+	PostSetupCommands []string
+	Apps              []App
 }
 
-// LoadBytes loads the configuration directly from byte slice.
-// Unknown fields are rejected to prevent silent misconfiguration.
-func LoadBytes(data []byte) (*Config, error) {
-	var cfg Config
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&cfg); err != nil {
-		return nil, err
+// Default returns the hardcoded provisioning configuration.
+func Default() *Config {
+	return &Config{
+		Apps: []App{
+			// system / utilities
+			{Name: "git"},
+			{Name: "7zip"},
+			{Name: "pwsh"},
+			{Name: "windows-terminal", Bucket: "extras", DesktopShortcut: true},
+			{Name: "k-lite-codec-pack-basic-np", Bucket: "extras"},
+			{Name: "diskgenius", Bucket: "extras", DesktopShortcut: true},
+			{Name: "everything", Bucket: "extras", DesktopShortcut: true},
+
+			// daily apps
+			{Name: "Readest", Bucket: "extras", DesktopShortcut: true},
+			{Name: "googlechrome", Bucket: "extras", DesktopShortcut: true},
+			{Name: "firefox", Bucket: "extras", DesktopShortcut: true},
+			{Name: "obsidian", Bucket: "extras", DesktopShortcut: true},
+			{Name: "localsend", Bucket: "extras", DesktopShortcut: true},
+			{Name: "enpass", Bucket: "extras"},
+			{Name: "windowsdesktop-runtime-lts", Bucket: "extras"},
+			{Name: "stranslate", Bucket: "extras", DesktopShortcut: true},
+
+			// dev tools (Windows-side, needed by IDEs or Windows targets)
+			{Name: "rustup"},
+			{Name: "flutter"},
+			{Name: "ripgrep"},
+
+			// IDEs & AI tools
+			{Name: "zed", DesktopShortcut: true},
+			{Name: "vscode", Bucket: "extras", DesktopShortcut: true},
+			{Name: "idea", Bucket: "extras", DesktopShortcut: true},
+		},
+		PostSetupCommands: []string{
+			`reg import "$env:USERPROFILE\scoop\apps\windows-terminal\current\install-context.reg"`,
+		},
 	}
-	return &cfg, nil
 }
