@@ -8,7 +8,6 @@ import (
 	"provisioner/internal/config"
 	"provisioner/internal/console"
 	"provisioner/internal/scoop"
-	"provisioner/internal/wsl"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/registry"
@@ -135,26 +134,6 @@ func runProvisioner() error {
 			}
 		}
 		fmt.Println("--------------------------------")
-	}
-
-	// Phase 5: WSL Provisioning
-	fmt.Println("Checking WSL status...")
-	wsl.PrintStatus()
-
-	if wsl.IsDistroReady() {
-		fmt.Println("Running WSL provisioning...")
-		if err := wsl.Provision(wsl.DefaultUser()); err != nil {
-			fmt.Printf("[WARN] WSL provisioning failed: %v\n", err)
-		} else {
-			fmt.Println("[OK] WSL provisioning complete.")
-		}
-	} else {
-		fmt.Println("Installing WSL (this requires a reboot afterwards)...")
-		if err := wsl.Install(); err != nil {
-			fmt.Printf("[WARN] WSL installation failed: %v\n", err)
-		} else {
-			fmt.Println("[OK] WSL installed. Please reboot, then run provisioner again to complete WSL setup.")
-		}
 	}
 
 	fmt.Println("--------------------------------")
