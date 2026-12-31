@@ -47,6 +47,12 @@ func Default() *Config {
 		},
 		PostSetupCommands: []string{
 			`reg import "$env:USERPROFILE\scoop\apps\windows-terminal\current\install-context.reg"`,
+			// Scoop's portable Windows Terminal keeps its settings in Scoop's
+			// persist dir. Write the minimal config unconditionally; subsequent
+			// customisation is the user's (or their agent's) business.
+			`$p = "$env:USERPROFILE\scoop\persist\windows-terminal\settings\settings.json"; ` +
+				`New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; ` +
+				`[IO.File]::WriteAllText($p, '{"$help":"https://aka.ms/terminal-documentation","$schema":"https://aka.ms/terminal-profiles-schema","defaultProfile":"{574e775e-4f2a-5b96-ac1e-a2962a402336}","profiles":{"defaults":{},"list":[{"commandline":"%USERPROFILE%\\scoop\\shims\\pwsh.exe","guid":"{574e775e-4f2a-5b96-ac1e-a2962a402336}","hidden":false,"name":"PowerShell 7"}]}}')`,
 		},
 	}
 }
