@@ -38,8 +38,6 @@ func Default() *Config {
 			{Name: "stranslate", Bucket: "extras", DesktopShortcut: true},
 
 			// dev tools (Windows-side, needed by IDEs or Windows targets)
-			{Name: "rustup"},
-			{Name: "flutter"},
 			{Name: "ripgrep"},
 
 			// IDEs & AI tools
